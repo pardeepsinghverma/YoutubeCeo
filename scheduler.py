@@ -92,27 +92,40 @@ def assign_schedule_slots(
     if start_date is None:
         start_date = datetime.now() + timedelta(days=cfg.get("schedule_start_days_ahead", 1))
     elif isinstance(start_date, str):
+        cleaned_str = start_date.strip().split("T")[0]
         try:
-            start_date = datetime.strptime(start_date, "%Y-%m-%d")
+            start_date = datetime.strptime(cleaned_str, "%Y-%m-%d")
         except ValueError:
-            start_date = datetime.now() + timedelta(days=1)
+            try:
+                start_date = datetime.fromisoformat(start_date.strip())
+            except Exception:
+                start_date = datetime.now() + timedelta(days=1)
+    elif not isinstance(start_date, datetime):
+        start_date = datetime.now() + timedelta(days=1)
 
     start_date = start_date.replace(hour=0, minute=0, second=0, microsecond=0)
 
     if not custom_times:
-        custom_times = cfg.get("shorts_schedule_times", SHORTS_SCHEDULE_TIMES)
+        if target_type == "LONG":
+            custom_times = cfg.get("long_schedule_times", LONG_SCHEDULE_TIMES)
+        else:
+            custom_times = cfg.get("shorts_schedule_times", SHORTS_SCHEDULE_TIMES)
 
     conn = get_connection()
     cursor = conn.cursor()
 
     assigned_items = []
     try:
-        # Build query for target videos
-        where_clauses = ["status != 'PUBLISHED' AND status != 'SCHEDULED'"]
+        # Build query for target videos - only exclude PUBLISHED; allow re-dating existing if overwrite requested
+        where_clauses = ["status != 'PUBLISHED'"]
         params = []
 
+        if not overwrite_existing and not video_ids:
+            where_clauses.append("status != 'SCHEDULED'")
+            where_clauses.append("(scheduled_datetime IS NULL OR scheduled_datetime = '')")
+
         if channel_id:
-            where_clauses.append("(channel_id = ? OR channel_id IS NULL OR channel_id = 1)")
+            where_clauses.append("(channel_id = ? OR channel_id IS NULL)")
             params.append(channel_id)
 
         if video_ids:
@@ -120,9 +133,9 @@ def assign_schedule_slots(
             where_clauses.append(f"id IN ({placeholders})")
             params.extend(video_ids)
         else:
-            if not overwrite_existing:
+            if target_type == "UNSCHEDULED":
                 where_clauses.append("(scheduled_datetime IS NULL OR scheduled_datetime = '')")
-            if target_type == "SHORTS":
+            elif target_type == "SHORTS":
                 where_clauses.append("is_short = 1")
             elif target_type == "LONG":
                 where_clauses.append("is_short = 0")
@@ -130,7 +143,17 @@ def assign_schedule_slots(
                 where_clauses.append("parent_video_id = ?")
                 params.append(parent_video_id)
 
-        query = f"SELECT id, title, file_name, part_number, is_short, channel_id FROM videos WHERE {' AND '.join(where_clauses)} ORDER BY part_number ASC, id ASC"
+        # Smart narrative ordering: Group by story, Shorts first, strictly starting from Part 1, Part 2, Part 3...
+        query = f"""
+            SELECT id, title, file_name, parent_video_id, part_number, is_short, channel_id 
+            FROM videos 
+            WHERE {' AND '.join(where_clauses)} 
+            ORDER BY 
+                COALESCE(parent_video_id, id) ASC,
+                (CASE WHEN is_short = 1 THEN 0 ELSE 1 END) ASC,
+                (CASE WHEN part_number IS NULL THEN 999999 ELSE part_number END) ASC,
+                id ASC
+        """
         cursor.execute(query, params)
         rows = [dict(r) for r in cursor.fetchall()]
 

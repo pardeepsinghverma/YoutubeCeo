@@ -43,6 +43,12 @@
   - Check `AUTO_UPLOAD_STOP` periodically in sequential loops.
   - Endpoint `POST /api/worker/stop` must terminate `CURRENT_WORKER_PROC`, stop orphan Chrome instances, and set `WORKER_STATE["is_busy"] = False`.
 
+### Invariant 6: Modern Web Platform Standards & Guidance
+- **The Mandate**:
+  - For all frontend development, web templates (`templates/index.html`), UI components, styles, and client-side interactions, adhere to **Modern Web Guidance** (`GoogleChrome/modern-web-guidance`).
+  - Rely on native browser capabilities (e.g. `<dialog>`, `[popover]`, CSS Grid/Flexbox/Container Queries, `:user-invalid`, responsive design, native accessibility) instead of legacy JS workarounds or bloated external dependencies.
+  - Use the installed `modern-web-guidance` skill or CLI (`npx modern-web-guidance search <query>` / `retrieve <id>`) to verify modern best practices and baseline compatibility before implementing complex web features.
+
 ---
 
 ## 2. Directory Layout & Key Files

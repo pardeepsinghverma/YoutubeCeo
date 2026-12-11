@@ -196,7 +196,7 @@ def upload_and_schedule_video(
                 step_log("Found 'Create' dropdown button, clicking...", level="INFO", video_id=video_id)
                 create_btn.click(force=True)
                 time.sleep(1.5)
-                upload_item = page.locator("tp-yt-paper-item:has-text('Upload videos'), ytcp-text-menu:has-text('Upload videos'), text='Upload videos', [aria-label*='Upload videos' i]").first
+                upload_item = page.locator("tp-yt-paper-item[test-id='upload'], tp-yt-paper-item:has-text('Upload videos')").first  # not [aria-label]: #upload-icon sits under the menu and force-click lands on 'Go live'
                 if upload_item.is_visible():
                     step_log("Clicking 'Upload videos' menu option...", level="INFO", video_id=video_id)
                     upload_item.click(force=True)
@@ -307,7 +307,7 @@ def upload_and_schedule_video(
 
             # Try clicking by exact text
             try:
-                label_el = page.locator("text=\"No, it's not 'Made for Kids'\", #radioLabel:has-text('not')").first
+                label_el = page.locator(":text-is(\"No, it's not 'Made for Kids'\"), #radioLabel:has-text('not')").first
                 if label_el.is_visible():
                     label_el.scroll_into_view_if_needed(timeout=3000)
                     label_el.click(force=True)

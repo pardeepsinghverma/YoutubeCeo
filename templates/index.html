@@ -2758,6 +2758,8 @@ Type or select any CLI command above to execute.</pre>
 
             <option value="PARTS">Generated Parts (Shorts) Only</option>
 
+            <option value="UNSCHEDULED">Unscheduled Media Only (No slot assigned yet)</option>
+
             <option value="LONG">Long Videos Only</option>
 
             <option value="CUSTOM_IDS">Selected Videos Only</option>
@@ -2790,9 +2792,12 @@ Type or select any CLI command above to execute.</pre>
 
           <div>
 
-            <label class="block text-slate-300 font-semibold mb-1">Start Days Ahead</label>
+            <label class="block text-slate-300 font-semibold mb-1 flex items-center justify-between">
+              <span>Start Date (Schedule From)</span>
+              <span class="text-[10px] text-blue-400 font-mono" id="modal-sched-date-hint">Tomorrow</span>
+            </label>
 
-            <input type="number" id="modal-sched-days-ahead" value="1" min="0" max="30" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono">
+            <input type="date" id="modal-sched-start-date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono focus:border-blue-500">
 
           </div>
 
@@ -2804,6 +2809,18 @@ Type or select any CLI command above to execute.</pre>
 
           </div>
 
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
+            <input type="checkbox" id="modal-sched-overwrite" checked class="rounded border-slate-700 bg-slate-950 text-blue-600 focus:ring-0">
+            <span>Overwrite existing scheduled dates (start queue from chosen date)</span>
+          </label>
+          <div class="text-[11px] text-slate-400 flex items-center gap-1 font-mono">
+            <span>Offset:</span>
+            <input type="number" id="modal-sched-days-ahead" value="1" min="0" max="60" class="w-12 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-center text-white text-[11px]">
+            <span>days</span>
+          </div>
         </div>
 
       </div>
@@ -2820,6 +2837,442 @@ Type or select any CLI command above to execute.</pre>
 
     </div>
 
+  </div>
+
+
+
+  <!-- Reupload Competitor Video as Shorts Modal -->
+
+  <div id="modal-reupload-competitor" class="fixed inset-0 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4 z-50 overflow-y-auto">
+
+    <div class="card w-full max-w-lg p-6 space-y-4 bg-slate-900 border-red-600/50 shadow-2xl">
+
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+
+          <i class="fa-solid fa-cloud-arrow-down text-red-500"></i>
+
+          <span>Reupload Competitor Video as Shorts</span>
+
+        </h3>
+
+        <button onclick="closeReuploadModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+
+      </div>
+
+      <input type="hidden" id="reupload-video-id">
+
+      <!-- Video Preview Card -->
+      <div class="p-3 bg-slate-950 border border-slate-800 rounded-xl flex gap-3 items-center">
+
+        <div class="w-24 h-16 rounded-lg overflow-hidden border border-slate-700 bg-slate-900 flex-shrink-0">
+
+          <img id="reupload-preview-thumb" src="" class="w-full h-full object-cover" onerror="this.style.display='none'">
+
+        </div>
+
+        <div class="min-w-0 flex-1">
+
+          <div id="reupload-preview-title" class="text-xs font-bold text-white truncate">Video Title</div>
+
+          <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-1 flex-wrap">
+
+            <span id="reupload-preview-channel" class="text-indigo-400 font-medium">Channel</span>
+
+            <span>•</span>
+
+            <span id="reupload-preview-dur" class="font-mono text-slate-300">0s</span>
+
+            <span>•</span>
+
+            <span id="reupload-preview-velocity" class="text-rose-400 font-mono font-bold">🔥 0 /day</span>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="space-y-3.5 text-xs">
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">Slicing Intelligence Strategy</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="p-2.5 rounded-lg border border-red-700/80 bg-red-950/40 cursor-pointer flex items-start gap-2 select-none hover:bg-red-950/70 transition">
+              <input type="radio" name="reupload-slice-mode" value="smart_viral" checked class="mt-0.5 text-red-600 focus:ring-0">
+              <div>
+                <div class="font-bold text-red-300 text-xs flex items-center gap-1.5">
+                  <i class="fa-solid fa-brain text-amber-300"></i>
+                  <span>Smart Viral Cuts</span>
+                  <span class="text-[9px] bg-red-700 text-white px-1 py-0.2 rounded font-mono font-bold">TOP PICKS</span>
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">Slices peak rewatch moments from YouTube Heatmap & AI viral hooks</div>
+              </div>
+            </label>
+            <label class="p-2.5 rounded-lg border border-slate-800 bg-slate-900/60 cursor-pointer flex items-start gap-2 select-none hover:bg-slate-800/80 transition">
+              <input type="radio" name="reupload-slice-mode" value="sequential" class="mt-0.5 text-red-600 focus:ring-0">
+              <div>
+                <div class="font-bold text-slate-300 text-xs flex items-center gap-1.5">
+                  <i class="fa-solid fa-clock text-slate-400"></i>
+                  <span>Sequential Cuts</span>
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5 leading-snug">Consecutive 35s parts starting from 0s with 5s narrative overlap</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div>
+
+          <label class="block text-slate-300 font-semibold mb-1">Number of Short Parts to Generate</label>
+
+          <select id="reupload-parts-count" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+
+            <option value="3" selected>3 Parts (Top 3 Viral Peaks / First 95s)</option>
+
+            <option value="5">5 Parts (Top 5 Viral Peaks / First 155s)</option>
+
+            <option value="8">8 Parts (Top 8 Viral Peaks / First 245s)</option>
+
+            <option value="12">12 Parts (Top 12 Peaks / 6 mins)</option>
+
+            <option value="0">Full Video (All parts up to 15 mins / max 30 parts)</option>
+
+            <option value="1">1 Part (Single #1 Most-Rewatched Peak)</option>
+
+          </select>
+
+        </div>
+
+        <div class="flex items-center gap-2">
+
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 select-none">
+
+            <input type="checkbox" id="reupload-parts-label" checked class="rounded border-slate-700 bg-slate-950 text-red-600 focus:ring-0">
+
+            <span>Embed "PART X" Header Banners & Neon Glowing Subtitles</span>
+
+          </label>
+
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+
+          <div>
+
+            <label class="block text-slate-300 font-semibold mb-1 flex items-center justify-between">
+
+              <span>Start Date (Schedule From)</span>
+
+              <span class="text-[10px] text-blue-400 font-mono" id="reupload-date-hint">Tomorrow</span>
+
+            </label>
+
+            <input type="date" id="reupload-start-date" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono focus:border-red-500">
+
+          </div>
+
+          <div>
+
+            <label class="block text-slate-300 font-semibold mb-1">Time Slots (comma separated)</label>
+
+            <input type="text" id="reupload-times" value="11:00, 17:00" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono">
+
+          </div>
+
+        </div>
+
+        <div class="p-3 bg-slate-950/70 border border-slate-800 rounded-lg space-y-2">
+
+          <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300 font-semibold select-none">
+
+            <input type="checkbox" id="reupload-auto-upload" checked class="rounded border-slate-700 bg-slate-900 text-red-600 focus:ring-0">
+
+            <span>⚡ Automatically Upload & Schedule to YouTube Studio</span>
+
+          </label>
+
+          <div class="pl-6 text-[11px] text-slate-400">
+
+            Sequentially uploads each generated Short via stealth Playwright browser session into your active YouTube Studio channel.
+
+          </div>
+
+          <div class="pl-6 flex items-center gap-2 pt-1">
+
+            <label class="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-400 select-none">
+
+              <input type="checkbox" id="reupload-headless" checked class="rounded border-slate-700 bg-slate-900 text-red-600 focus:ring-0">
+
+              <span>Headless mode (silent background browser)</span>
+
+            </label>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
+
+        <button onclick="closeReuploadModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium">Cancel</button>
+
+        <button onclick="submitReuploadCompetitor()" id="btn-submit-reupload" class="px-5 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-red-600/30">
+
+          <i class="fa-solid fa-bolt-lightning text-amber-300"></i>
+
+          <span>Reupload as Shorts</span>
+
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Viral Intelligence & Heatmap Modal -->
+  <div id="modal-viral-analysis" class="fixed inset-0 bg-black/85 backdrop-blur-md hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="card w-full max-w-4xl max-h-[92vh] flex flex-col bg-slate-900 border-purple-800/60 shadow-2xl shadow-purple-950/50 rounded-2xl overflow-hidden my-auto">
+      
+      <!-- Modal Header -->
+      <div class="p-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-4 flex-shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-purple-950/90 border border-purple-700/60 flex items-center justify-center text-purple-300 text-lg flex-shrink-0 shadow-md shadow-purple-900/30">
+            <i class="fa-solid fa-brain"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="text-sm font-bold text-white truncate" id="viral-modal-title">Viral Video Intelligence</h3>
+              <span id="viral-modal-badge" class="px-2 py-0.5 rounded text-[10px] bg-purple-900/60 text-purple-300 border border-purple-700 font-mono font-bold">HEATMAP RADAR</span>
+            </div>
+            <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
+              <span id="viral-modal-channel" class="text-indigo-400 font-medium">Channel</span>
+              <span>•</span>
+              <span id="viral-modal-dur" class="font-mono text-slate-300">0s</span>
+              <span>•</span>
+              <span id="viral-modal-views" class="font-mono text-slate-300">0 views</span>
+              <span>•</span>
+              <span id="viral-modal-velocity" class="text-rose-400 font-mono font-bold">🔥 0 /day</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button onclick="refreshViralAnalysis()" id="btn-viral-refresh" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer" title="Re-run fresh YouTube Heatmap & Gemini extraction">
+            <i class="fa-solid fa-arrows-rotate text-xs"></i>
+            <span class="hidden sm:inline">Refresh Intel</span>
+          </button>
+          <button onclick="closeViralAnalysisModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body (Scrollable) -->
+      <div class="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+        <input type="hidden" id="viral-active-video-id">
+        <input type="hidden" id="viral-active-video-url">
+
+        <!-- Loading State -->
+        <div id="viral-loading-state" class="py-16 text-center space-y-4">
+          <div class="relative w-16 h-16 mx-auto">
+            <div class="absolute inset-0 rounded-full border-2 border-purple-500/20 animate-ping"></div>
+            <div class="w-16 h-16 rounded-full bg-purple-950/80 border border-purple-600 flex items-center justify-center text-purple-300 text-2xl animate-pulse">
+              <i class="fa-solid fa-brain"></i>
+            </div>
+          </div>
+          <div class="space-y-1">
+            <div class="text-sm font-bold text-slate-200">Analyzing Viral Intelligence...</div>
+            <div class="text-xs text-slate-400 max-w-md mx-auto" id="viral-loading-status-text">
+              Extracting YouTube Heatmap (Most Replayed curve), auto-transcripts, and analyzing peak audience retention moments with Gemini AI...
+            </div>
+          </div>
+        </div>
+
+        <!-- Loaded Content State -->
+        <div id="viral-content-state" class="space-y-6 hidden">
+          
+          <!-- Key Metrics Grid -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1 flex items-center justify-between">
+                <span>Viral Score</span>
+                <i class="fa-solid fa-fire text-rose-400 text-xs"></i>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-2xl font-black text-rose-400 font-mono" id="viral-stat-score">--</span>
+                <span class="text-xs text-slate-500 font-mono">/ 100</span>
+              </div>
+              <div class="text-[10px] text-slate-400 mt-1" id="viral-stat-score-label">Breakout Potential</div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1 flex items-center justify-between">
+                <span>Engagement Rate</span>
+                <i class="fa-solid fa-chart-line text-emerald-400 text-xs"></i>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-2xl font-black text-emerald-400 font-mono" id="viral-stat-engagement">--%</span>
+              </div>
+              <div class="text-[10px] text-slate-400 mt-1" id="viral-stat-engagement-label">Likes + Comments ratio</div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1 flex items-center justify-between">
+                <span>Rewatch Peaks</span>
+                <i class="fa-solid fa-arrow-trend-up text-amber-400 text-xs"></i>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-2xl font-black text-amber-400 font-mono" id="viral-stat-peaks">--</span>
+                <span class="text-xs text-slate-500">spikes</span>
+              </div>
+              <div class="text-[10px] text-slate-400 mt-1">Most Replayed Hotspots</div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
+              <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mb-1 flex items-center justify-between">
+                <span>Content Category</span>
+                <i class="fa-solid fa-tag text-indigo-400 text-xs"></i>
+              </div>
+              <div class="text-sm font-bold text-slate-200 truncate mt-1" id="viral-stat-type">--</div>
+              <div class="text-[10px] text-indigo-400 mt-1 font-mono" id="viral-stat-niche">Identified Niche</div>
+            </div>
+          </div>
+
+          <!-- YouTube Heatmap (Most Replayed) Visualization -->
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <i class="fa-solid fa-chart-area text-amber-400"></i>
+                <span class="font-bold text-slate-200">YouTube Heatmap (Most Replayed Curve)</span>
+                <span id="viral-heatmap-indicator" class="px-2 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-800 font-mono font-bold">LIVE TELEMETRY</span>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] text-slate-400">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-emerald-500 inline-block"></span> High Rewatch Peak</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-blue-600 inline-block"></span> Normal Retention</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-slate-800 inline-block"></span> Dropoff</span>
+              </div>
+            </div>
+
+            <!-- Heatmap Bars Container -->
+            <div class="space-y-1.5">
+              <div id="viral-heatmap-container" class="h-24 w-full bg-slate-900/80 rounded-lg p-2 border border-slate-800 flex items-end gap-[2px] overflow-hidden">
+                <!-- Dynamically rendered 50 bars -->
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500 font-mono px-1">
+                <span>0:00 (Start)</span>
+                <span id="viral-heatmap-mid">Midpoint</span>
+                <span id="viral-heatmap-end">End</span>
+              </div>
+            </div>
+
+            <div id="viral-heatmap-tooltip" class="text-[11px] text-slate-300 bg-slate-900 border border-slate-800 rounded px-2.5 py-1 hidden">
+              Hover over bars to inspect retention and rewatch peaks at specific timestamps.
+            </div>
+          </div>
+
+          <!-- Why It Went Viral Section -->
+          <div class="p-4 rounded-xl bg-gradient-to-br from-purple-950/30 via-slate-950/80 to-slate-950/80 border border-purple-900/50 space-y-3">
+            <div class="flex items-center gap-2 text-purple-300 font-bold">
+              <i class="fa-solid fa-lightbulb text-amber-300"></i>
+              <span>Why This Video Went Viral</span>
+            </div>
+            <div class="text-slate-300 leading-relaxed text-xs" id="viral-why-summary">
+              --
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Key Viral Drivers</div>
+                <div id="viral-factors-list" class="space-y-1 text-slate-300">
+                  <!-- Factors inserted here -->
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Emotional Retention Arc</div>
+                <div id="viral-emotional-arc" class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300 text-xs italic">
+                  --
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Most Rewatched Moments (Peaks) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 font-bold text-slate-200">
+                <i class="fa-solid fa-bullseye text-rose-400"></i>
+                <span>Most Rewatched Moments (Audience Replay Spikes)</span>
+              </div>
+              <span class="text-[11px] text-slate-400" id="viral-peaks-count-label">--</span>
+            </div>
+            <div id="viral-peaks-container" class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <!-- Peak Moment cards inserted dynamically -->
+            </div>
+          </div>
+
+          <!-- Smart Shorts Cut Points (AI Recommended Clips) -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2 font-bold text-slate-200">
+                <i class="fa-solid fa-scissors text-amber-400"></i>
+                <span>Smart Viral Shorts Cut Points (Ranked for Maximum Retention)</span>
+              </div>
+              <span class="text-[11px] text-purple-300 font-semibold bg-purple-950/80 border border-purple-800 px-2 py-0.5 rounded">
+                ⚡ Ready to Slice into Mobile Shorts
+              </span>
+            </div>
+            <div id="viral-segments-container" class="space-y-2">
+              <!-- Smart Short segments inserted here -->
+            </div>
+          </div>
+
+          <!-- SEO & Replication Blueprint -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+              <div class="text-[11px] font-bold text-indigo-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span>Winning SEO Keywords & Title Patterns</span>
+              </div>
+              <div id="viral-keywords-container" class="flex flex-wrap gap-1.5">
+                <!-- Keywords chips -->
+              </div>
+              <div id="viral-title-patterns" class="text-[11px] text-slate-400 italic">
+                <!-- Title pattern notes -->
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+              <div class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-chess-knight"></i>
+                <span>Replication Strategy</span>
+              </div>
+              <div id="viral-replication-strategy" class="text-slate-300 text-[11px] leading-relaxed">
+                --
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-4 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between gap-3 flex-wrap flex-shrink-0">
+        <div class="text-[11px] text-slate-400">
+          Powered by YouTube Most-Replayed Telemetry & Gemini Multi-Modal Engine
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeViralAnalysisModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium cursor-pointer">Close</button>
+          <button onclick="launchReuploadFromViralModal()" id="btn-viral-slice-action" class="px-5 py-2 bg-gradient-to-r from-red-600 via-rose-600 to-purple-600 hover:from-red-500 hover:to-purple-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-red-900/40 cursor-pointer">
+            <i class="fa-solid fa-bolt text-amber-300"></i>
+            <span>Reupload Peak Viral Shorts</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
   </div>
 
 
@@ -4327,6 +4780,23 @@ Type or select any CLI command above to execute.</pre>
         } else if (CURRENT_STAGE_FILTER === 'PUBLISHED') {
           videos = (videos || []).filter(v => v.status === 'PUBLISHED');
         }
+
+        // Smart narrative & part sorting: group by story (newest first), strictly starting from Part 1, Part 2, Part 3...
+        if (Array.isArray(videos)) {
+          videos.sort((a, b) => {
+            const storyA = a.parent_video_id || a.id;
+            const storyB = b.parent_video_id || b.id;
+            if (storyB !== storyA) return storyB - storyA;
+            const isParentA = (!a.parent_video_id && a.is_short == 0) ? 0 : 1;
+            const isParentB = (!b.parent_video_id && b.is_short == 0) ? 0 : 1;
+            if (isParentA !== isParentB) return isParentA - isParentB;
+            const partA = (a.part_number !== null && a.part_number !== undefined) ? Number(a.part_number) : 999999;
+            const partB = (b.part_number !== null && b.part_number !== undefined) ? Number(b.part_number) : 999999;
+            if (partA !== partB) return partA - partB;
+            return a.id - b.id;
+          });
+        }
+
         ALL_VIDEOS = videos || [];
 
         renderVideosTable(videos);
@@ -5748,11 +6218,27 @@ Type or select any CLI command above to execute.</pre>
 
 
 
-    async function loadDiscoveryVideos(filterType = 'ALL', targetChannelId = null) {
+    async function loadDiscoveryVideos(filterType = 'LONG', targetChannelId = null) {
 
       try {
 
         const cid = targetChannelId || activeChannelId;
+
+        const tabLong = document.getElementById('disc-tab-long');
+        const tabAll = document.getElementById('disc-tab-all');
+        const tabShorts = document.getElementById('disc-tab-shorts');
+        if (tabLong && tabAll && tabShorts) {
+          [tabLong, tabAll, tabShorts].forEach(b => {
+            b.className = 'text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition cursor-pointer';
+          });
+          if (filterType === 'LONG') {
+            tabLong.className = 'text-[11px] px-3 py-1 rounded bg-rose-600 text-white font-bold transition flex items-center gap-1 shadow-sm shadow-rose-600/30 cursor-pointer';
+          } else if (filterType === 'SHORTS') {
+            tabShorts.className = 'text-[11px] px-2.5 py-1 rounded bg-red-600 text-white font-bold transition cursor-pointer';
+          } else {
+            tabAll.className = 'text-[11px] px-2.5 py-1 rounded bg-blue-600 text-white font-bold transition cursor-pointer';
+          }
+        }
 
         let url = `/api/discovery/videos?limit=50&parent_channel_id=${cid}`;
 
@@ -5791,6 +6277,9 @@ Type or select any CLI command above to execute.</pre>
           const views = Number(v.view_count || 0).toLocaleString();
 
           const cleanTitle = (v.title || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          const safeCName = (v.competitor_name || 'Channel').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+          const durSec = Math.round(v.duration_seconds || 0);
+          const durStr = durSec > 60 ? `${Math.floor(durSec/60)}m ${durSec%60}s` : `${durSec}s`;
 
 
 
@@ -5812,9 +6301,9 @@ Type or select any CLI command above to execute.</pre>
 
                 <div class="font-bold text-slate-200 truncate" title="${cleanTitle}">${cleanTitle}</div>
 
-                <div class="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
+                <div class="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
 
-                  <span class="text-indigo-400">${v.competitor_name || 'Channel'}</span>
+                  <span class="text-indigo-400">${safeCName}</span>
 
                   <span>•</span>
 
@@ -5822,7 +6311,9 @@ Type or select any CLI command above to execute.</pre>
 
                   <span>•</span>
 
-                  <span>${Math.round(v.duration_seconds || 0)}s</span>
+                  <span class="font-mono text-slate-300">${durStr}</span>
+
+                  ${v.viral_analysis_json ? '<span class="px-1.5 py-0.2 rounded text-[9px] bg-purple-950 text-purple-300 border border-purple-800 font-mono font-bold"><i class="fa-solid fa-brain text-[8px] text-amber-300 mr-1"></i>Intel Analyzed</span>' : ''}
 
                 </div>
 
@@ -5846,17 +6337,29 @@ Type or select any CLI command above to execute.</pre>
 
               <td class="p-3 text-right font-mono text-slate-300">${views}</td>
 
-              <td class="p-3 pr-4 text-right whitespace-nowrap space-x-1">
+              <td class="p-3 pr-4 text-right whitespace-nowrap space-x-1.5">
 
-                <a href="${v.video_url}" target="_blank" class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 inline-flex items-center gap-1">
+                <button onclick="openViralAnalysisModal(${v.id}, '${cleanTitle}', '${v.video_url || ''}', '${v.thumbnail_url || ''}', ${durSec}, '${safeCName}', '${v.view_velocity || 0}', '${views}')" class="text-xs px-2.5 py-1 rounded bg-purple-950 hover:bg-purple-900 text-purple-300 hover:text-white border border-purple-700/80 inline-flex items-center gap-1 font-semibold transition cursor-pointer" title="Inspect YouTube Heatmap, Rewatch Peaks & AI Viral Intelligence">
 
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> View
+                  <i class="fa-solid fa-brain text-[10px] text-amber-300"></i> Viral Intel
+
+                </button>
+
+                <button onclick="openReuploadModal(${v.id}, '${cleanTitle}', '${v.thumbnail_url || ''}', ${durSec}, '${safeCName}', '${v.view_velocity || 0}')" class="text-xs px-2.5 py-1 rounded bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold shadow-md shadow-red-600/30 inline-flex items-center gap-1 transition cursor-pointer" title="Download & convert into vertical Shorts, schedule & upload">
+
+                  <i class="fa-solid fa-cloud-arrow-down text-[10px]"></i> Reupload as Shorts
+
+                </button>
+
+                <a href="${v.video_url}" target="_blank" class="text-xs px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 inline-flex items-center gap-1" title="Watch on YouTube">
+
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
 
                 </a>
 
-                <button onclick="navigator.clipboard.writeText('${cleanTitle}'); showToast('Copied title to clipboard: ${cleanTitle}', 'info');" class="text-xs px-2 py-1 rounded bg-purple-950/80 hover:bg-purple-900 text-purple-300 border border-purple-800 inline-flex items-center gap-1">
+                <button onclick="navigator.clipboard.writeText('${cleanTitle}'); showToast('Copied title to clipboard', 'info');" class="text-xs px-2 py-1 rounded bg-purple-950/80 hover:bg-purple-900 text-purple-300 border border-purple-800 inline-flex items-center gap-1" title="Copy Title">
 
-                  <i class="fa-regular fa-copy text-[9px]"></i> Copy
+                  <i class="fa-regular fa-copy text-[9px]"></i>
 
                 </button>
 
@@ -5880,6 +6383,499 @@ Type or select any CLI command above to execute.</pre>
 
       }
 
+    }
+
+    function openReuploadModal(id, title, thumbUrl, durationSec, channelName, velocity) {
+      const modal = document.getElementById('modal-reupload-competitor');
+      if (!modal) return;
+      document.getElementById('reupload-video-id').value = id;
+      document.getElementById('reupload-preview-title').innerText = title || 'Competitor Video';
+      const img = document.getElementById('reupload-preview-thumb');
+      img.src = thumbUrl || '';
+      img.style.display = thumbUrl ? 'block' : 'none';
+      document.getElementById('reupload-preview-channel').innerText = channelName || 'Competitor';
+
+      const m = Math.floor(durationSec / 60);
+      const s = Math.round(durationSec % 60);
+      document.getElementById('reupload-preview-dur').innerText = `${m}m ${s}s`;
+      document.getElementById('reupload-preview-velocity').innerText = `🔥 ${Number(velocity || 0).toLocaleString()} /day`;
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const todayStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+      const tomorrow = new Date();
+      tomorrow.setDate(now.getDate() + 1);
+      const tomorrowStr = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth()+1)}-${pad(tomorrow.getDate())}`;
+
+      const dateInput = document.getElementById('reupload-start-date');
+      const hint = document.getElementById('reupload-date-hint');
+      if (dateInput) {
+        dateInput.min = todayStr;
+        dateInput.value = tomorrowStr;
+        if (!dateInput.dataset.bound) {
+          dateInput.dataset.bound = 'true';
+          dateInput.addEventListener('change', () => {
+            const val = dateInput.value;
+            if (!val) return;
+            const picked = new Date(val + 'T00:00:00');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const diffDays = Math.round((picked - today) / (1000 * 60 * 60 * 24));
+            if (hint) {
+              if (diffDays === 0) hint.innerText = 'Today';
+              else if (diffDays === 1) hint.innerText = 'Tomorrow';
+              else hint.innerText = `In ${diffDays} days`;
+            }
+          });
+        }
+      }
+      if (hint) hint.innerText = 'Tomorrow';
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReuploadModal() {
+      const modal = document.getElementById('modal-reupload-competitor');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function submitReuploadCompetitor() {
+      const vidId = parseInt(document.getElementById('reupload-video-id').value);
+      if (!vidId) return showToast("No video selected.", "error");
+
+      const numParts = parseInt(document.getElementById('reupload-parts-count').value || 3);
+      const sliceMode = document.querySelector('input[name="reupload-slice-mode"]:checked')?.value || 'smart_viral';
+      const addPartsLabel = document.getElementById('reupload-parts-label').checked;
+      const startDate = document.getElementById('reupload-start-date').value;
+      const rawTimes = document.getElementById('reupload-times').value;
+      const times = rawTimes.split(',').map(s => s.trim()).filter(Boolean);
+      const autoUpload = document.getElementById('reupload-auto-upload').checked;
+      const headless = document.getElementById('reupload-headless').checked;
+
+      closeReuploadModal();
+
+      try {
+        const payload = {
+          discovery_video_id: vidId,
+          channel_id: activeChannelId,
+          num_parts: numParts,
+          slice_mode: sliceMode,
+          add_parts_label: addPartsLabel,
+          start_date: startDate,
+          time_slots: times,
+          auto_upload: autoUpload,
+          headless: headless
+        };
+
+        const res = await fetch('/api/discovery/reupload', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || data.message || "Failed to start reupload.");
+        }
+
+        showToast("🚀 Reupload initiated! Downloading video, slicing into Shorts & scheduling...", "success");
+        await fetchStatus();
+      } catch (err) {
+        showToast("Reupload error: " + err.message, "error");
+      }
+    }
+
+    // ==========================================
+    // VIRAL INTELLIGENCE & HEATMAP CONTROLLER
+    // ==========================================
+    let CURRENT_VIRAL_VIDEO = null;
+    let CURRENT_VIRAL_REPORT = null;
+
+    function openViralAnalysisModal(id, title, videoUrl, thumbUrl, durationSec, channelName, velocity, views) {
+      const modal = document.getElementById('modal-viral-analysis');
+      if (!modal) return;
+
+      CURRENT_VIRAL_VIDEO = {
+        id: id,
+        title: title || 'Competitor Video',
+        videoUrl: videoUrl || '',
+        thumbUrl: thumbUrl || '',
+        durationSec: Number(durationSec || 0),
+        channelName: channelName || 'Competitor',
+        velocity: velocity || 0,
+        views: views || 0
+      };
+
+      document.getElementById('viral-active-video-id').value = id;
+      document.getElementById('viral-active-video-url').value = videoUrl || '';
+      document.getElementById('viral-modal-title').innerText = CURRENT_VIRAL_VIDEO.title;
+      document.getElementById('viral-modal-channel').innerText = CURRENT_VIRAL_VIDEO.channelName;
+      
+      const m = Math.floor(CURRENT_VIRAL_VIDEO.durationSec / 60);
+      const s = Math.round(CURRENT_VIRAL_VIDEO.durationSec % 60);
+      document.getElementById('viral-modal-dur').innerText = `${m}m ${s}s`;
+      document.getElementById('viral-modal-views').innerText = `${CURRENT_VIRAL_VIDEO.views} views`;
+      document.getElementById('viral-modal-velocity').innerText = `🔥 ${CURRENT_VIRAL_VIDEO.velocity} /day`;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      fetchAndRenderViralAnalysis(id, videoUrl, false);
+    }
+
+    function closeViralAnalysisModal() {
+      const modal = document.getElementById('modal-viral-analysis');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    async function refreshViralAnalysis() {
+      if (!CURRENT_VIRAL_VIDEO) return;
+      const btn = document.getElementById('btn-viral-refresh');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>Syncing...</span>';
+      }
+      try {
+        await fetchAndRenderViralAnalysis(CURRENT_VIRAL_VIDEO.id, CURRENT_VIRAL_VIDEO.videoUrl, true);
+        showToast("Live YouTube telemetry synced (Score & Intel locked)", "success");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-xs"></i> <span class="hidden sm:inline">Refresh Intel</span>';
+        }
+      }
+    }
+
+    async function fetchAndRenderViralAnalysis(vidId, videoUrl, forceRefresh = false) {
+      const loadingState = document.getElementById('viral-loading-state');
+      const contentState = document.getElementById('viral-content-state');
+      const statusText = document.getElementById('viral-loading-status-text');
+
+      if (!forceRefresh) {
+        try {
+          const checkRes = await fetch(`/api/discovery/viral-report/${vidId}`);
+          if (checkRes.ok) {
+            const cachedData = await checkRes.json();
+            if (cachedData && cachedData.report) {
+              renderViralReport(cachedData.report, CURRENT_VIRAL_VIDEO?.durationSec || 0);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      loadingState?.classList.remove('hidden');
+      contentState?.classList.add('hidden');
+      if (statusText) {
+        statusText.innerText = "Extracting YouTube Heatmap (Most Replayed curve), auto-transcripts, and analyzing peak audience retention moments with Gemini AI...";
+      }
+
+      try {
+        const res = await fetch('/api/discovery/analyze-viral', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            discovery_video_id: vidId,
+            youtube_url: videoUrl,
+            force_refresh: forceRefresh
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || data.message || "Failed to analyze video virality.");
+        }
+
+        const report = data.report || data;
+        renderViralReport(report, CURRENT_VIRAL_VIDEO?.durationSec || 0);
+      } catch (err) {
+        if (statusText) {
+          statusText.innerHTML = `<span class="text-rose-400 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Analysis failed: ${err.message}</span><div class="mt-2"><button onclick="refreshViralAnalysis()" class="px-3 py-1 bg-purple-900 text-purple-200 rounded border border-purple-700 text-xs hover:bg-purple-800">Retry Analysis</button></div>`;
+        }
+        showToast("Viral Analysis error: " + err.message, "error");
+      }
+    }
+
+    function renderViralReport(report, durationSec) {
+      CURRENT_VIRAL_REPORT = report;
+      const loadingState = document.getElementById('viral-loading-state');
+      const contentState = document.getElementById('viral-content-state');
+
+      loadingState?.classList.add('hidden');
+      contentState?.classList.remove('hidden');
+
+      // 1. Stats
+      const score = Math.round(report.viral_score || 85);
+      const scoreEl = document.getElementById('viral-stat-score');
+      if (scoreEl) scoreEl.innerText = score;
+
+      const scoreLabel = document.getElementById('viral-stat-score-label');
+      if (scoreLabel) {
+        if (score >= 88) scoreLabel.innerHTML = '<span class="text-rose-400 font-bold">🚀 Mega Breakout Tier</span>';
+        else if (score >= 75) scoreLabel.innerHTML = '<span class="text-amber-400 font-bold">🔥 Strong Viral Growth</span>';
+        else scoreLabel.innerHTML = '<span class="text-indigo-400 font-bold">📈 Good Retention Potential</span>';
+      }
+
+      const engRate = report.engagement_rate != null ? (report.engagement_rate * 100).toFixed(1) : (report.engagement_score ? Number(report.engagement_score).toFixed(1) : '4.5');
+      const engEl = document.getElementById('viral-stat-engagement');
+      if (engEl) engEl.innerText = `${engRate}%`;
+
+      const peaks = report.rewatch_peaks || report.peak_moments || [];
+      const peaksEl = document.getElementById('viral-stat-peaks');
+      if (peaksEl) peaksEl.innerText = peaks.length;
+
+      const typeEl = document.getElementById('viral-stat-type');
+      if (typeEl) typeEl.innerText = report.content_classification || report.niche || '3D Kids Narrative';
+      const nicheEl = document.getElementById('viral-stat-niche');
+      if (nicheEl) nicheEl.innerText = report.niche || 'High-Velocity Format';
+
+      // 2. Heatmap Visualization
+      renderHeatmapBars(report.heatmap_summary, durationSec);
+
+      // 3. Why It Went Viral
+      const whySummary = document.getElementById('viral-why-summary');
+      if (whySummary) whySummary.innerText = report.why_viral || 'High viewer engagement driven by sharp emotional hooks and suspenseful storytelling.';
+
+      const factorsList = document.getElementById('viral-factors-list');
+      if (factorsList) {
+        const factors = Array.isArray(report.viral_factors) ? report.viral_factors : [];
+        if (factors.length === 0) {
+          factorsList.innerHTML = '<div class="text-slate-500">No factors listed</div>';
+        } else {
+          factorsList.innerHTML = factors.map(f => `
+            <div class="flex items-start gap-2">
+              <i class="fa-solid fa-circle-check text-emerald-400 text-[10px] mt-1 flex-shrink-0"></i>
+              <span class="text-slate-300 leading-snug">${f}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      const emotionalArc = document.getElementById('viral-emotional-arc');
+      if (emotionalArc) emotionalArc.innerText = report.emotional_arc || 'Tension building with high climax and satisfying resolution.';
+
+      // 4. Rewatch Peaks
+      const peaksContainer = document.getElementById('viral-peaks-container');
+      const peaksCountLabel = document.getElementById('viral-peaks-count-label');
+      if (peaksCountLabel) peaksCountLabel.innerText = `${peaks.length} rewatch hotspot${peaks.length === 1 ? '' : 's'} identified`;
+
+      if (peaksContainer) {
+        if (peaks.length === 0) {
+          peaksContainer.innerHTML = '<div class="p-3 bg-slate-900/60 rounded-lg text-slate-400 italic col-span-2">No distinct heatmap spikes detected (uniform retention or fresh upload). System will use AI transcript pacing for cuts.</div>';
+        } else {
+          peaksContainer.innerHTML = peaks.map((p, idx) => {
+            const hasRange = (p.start_sec !== undefined && p.end_sec !== undefined && Number(p.end_sec) > Number(p.start_sec));
+            const ts = p.timestamp_sec !== undefined ? Number(p.timestamp_sec) : null;
+            let startSec = 0;
+            let endSec = 30;
+
+            if (hasRange) {
+              startSec = Number(p.start_sec);
+              endSec = Number(p.end_sec);
+            } else if (ts !== null) {
+              startSec = Math.max(0, ts - 15);
+              endSec = ts + 20;
+            }
+
+            const startStr = formatSecToTime(startSec);
+            const endStr = formatSecToTime(endSec);
+            const peakBadge = ts !== null 
+              ? `Peak #${idx + 1}: ${startStr} - ${endStr} (@ ${formatSecToTime(ts)})`
+              : `Peak #${idx + 1}: ${startStr} - ${endStr}`;
+
+            const rawScore = p.intensity_score || p.engagement_score || (p.intensity ? p.intensity * 10 : (p.peak_value ? p.peak_value * 100 : 80));
+            const scoreVal = Math.round(rawScore);
+
+            const emotionBadge = p.emotion ? `
+              <span class="px-1.5 py-0.5 rounded text-[9px] bg-purple-950/80 text-purple-300 border border-purple-800 font-mono font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                <i class="fa-solid fa-bolt text-[8px] text-amber-300"></i>${p.emotion}
+              </span>
+            ` : '';
+
+            return `
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition space-y-1.5">
+                <div class="flex items-center justify-between flex-wrap gap-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded text-[10px] bg-amber-950 text-amber-300 border border-amber-800 font-bold flex items-center gap-1 font-mono">
+                      <i class="fa-solid fa-arrow-trend-up text-[9px]"></i> ${peakBadge}
+                    </span>
+                    ${emotionBadge}
+                  </div>
+                  <span class="text-[10px] font-mono font-bold text-emerald-400">🔥 ${scoreVal} index</span>
+                </div>
+                <div class="text-[11px] text-slate-300 font-medium leading-snug">
+                  ${p.reason || p.description || p.dialogue_snippet || 'High rewatch audience retention spike.'}
+                </div>
+                ${p.dialogue_snippet ? `<div class="text-[10px] text-slate-400 italic border-l-2 border-slate-700 pl-2 mt-1">"${p.dialogue_snippet}"</div>` : ''}
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 5. Smart Shorts Cut Points
+      const segmentsContainer = document.getElementById('viral-segments-container');
+      const segments = report.best_short_segments || [];
+      if (segmentsContainer) {
+        if (segments.length === 0) {
+          segmentsContainer.innerHTML = '<div class="p-3 bg-slate-900/60 rounded-lg text-slate-400 italic">No recommended short segments generated.</div>';
+        } else {
+          segmentsContainer.innerHTML = segments.map((seg, idx) => {
+            const startStr = formatSecToTime(seg.start_sec);
+            const endStr = formatSecToTime(seg.end_sec);
+            const dur = Math.round((seg.end_sec || 0) - (seg.start_sec || 0));
+            const segScore = Math.round(seg.engagement_score || 90);
+            return `
+              <div class="p-3 rounded-xl bg-slate-950/90 border border-purple-900/60 hover:border-purple-600 transition flex items-start justify-between gap-3 flex-wrap">
+                <div class="space-y-1 min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded text-[10px] bg-gradient-to-r from-red-600 to-rose-600 text-white font-mono font-bold shadow-sm shadow-red-900/50">
+                      PART ${seg.part_number || (idx + 1)}
+                    </span>
+                    <span class="font-mono text-slate-300 font-bold text-xs">${startStr} ➔ ${endStr} (${dur}s)</span>
+                    <span class="px-1.5 py-0.2 rounded text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono font-bold">
+                      Viral Score: ${segScore}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-slate-200 font-medium">
+                    <span class="text-amber-300 font-bold mr-1"><i class="fa-solid fa-fish-fins mr-0.5"></i> Hook:</span> "${seg.mobile_hook || 'Watch what happens next!'}"
+                  </div>
+                  <div class="text-[10px] text-slate-400">
+                    <span class="text-slate-500 font-semibold">Retention Catalyst:</span> ${seg.reason || 'Peak replayed moment.'}
+                  </div>
+                </div>
+                <div class="flex-shrink-0 self-center">
+                  <span class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-purple-300 font-mono flex items-center gap-1">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-300"></i> AI Cut Ready
+                  </span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // 6. SEO Keywords & Replication
+      const kwContainer = document.getElementById('viral-keywords-container');
+      if (kwContainer) {
+        const keywords = report.seo_insights?.high_performing_keywords || [];
+        if (keywords.length === 0) {
+          kwContainer.innerHTML = '<span class="text-slate-500">No keywords extracted</span>';
+        } else {
+          kwContainer.innerHTML = keywords.map(kw => `
+            <span class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] font-mono font-medium">${kw}</span>
+          `).join('');
+        }
+      }
+
+      const titlePatterns = document.getElementById('viral-title-patterns');
+      if (titlePatterns) {
+        const patterns = report.seo_insights?.title_patterns || [];
+        titlePatterns.innerText = patterns.length > 0 ? `Pattern: ${patterns.join(' • ')}` : '';
+      }
+
+      const replStrat = document.getElementById('viral-replication-strategy');
+      if (replStrat) {
+        replStrat.innerText = report.replication_strategy || 'Adopt fast scene transitions, high-contrast emotional characters, and suspense-driven subtitle hooks to maximize retention.';
+      }
+    }
+
+    function renderHeatmapBars(summary, durationSec) {
+      const container = document.getElementById('viral-heatmap-container');
+      const midEl = document.getElementById('viral-heatmap-mid');
+      const endEl = document.getElementById('viral-heatmap-end');
+      if (!container) return;
+
+      const dur = durationSec || 180;
+      if (midEl) midEl.innerText = formatSecToTime(Math.floor(dur / 2));
+      if (endEl) endEl.innerText = formatSecToTime(Math.floor(dur));
+
+      const bars = summary?.bars || [];
+      if (!bars || bars.length === 0) {
+        container.innerHTML = '<div class="w-full text-center text-slate-500 text-xs py-8">Heatmap telemetry not available (Fresh video or low views). AI transcript segmentation will be used.</div>';
+        return;
+      }
+
+      container.innerHTML = bars.map((b) => {
+        const hPct = Math.max(6, Math.min(100, Math.round(b.pct || 10)));
+        let bgClass = 'bg-slate-700/60 hover:bg-slate-600';
+        if (b.is_peak) {
+          bgClass = 'bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-sm shadow-emerald-500/60';
+        } else if (hPct > 45) {
+          bgClass = 'bg-blue-600/70 hover:bg-blue-500';
+        }
+
+        const startT = formatSecToTime(b.start_sec);
+        const endT = formatSecToTime(b.end_sec);
+        const peakText = b.is_peak ? '🔥 REWATCH PEAK' : '';
+
+        return `
+          <div 
+            class="flex-1 rounded-t cursor-pointer transition-all ${bgClass}" 
+            style="height: ${hPct}%; min-width: 4px;"
+            data-start="${startT}"
+            data-end="${endT}"
+            data-retention="${hPct}%"
+            data-peak="${peakText}"
+            onmouseenter="showHeatmapBarInfo(this)"
+            onmouseleave="hideHeatmapBarInfo()"
+          ></div>
+        `;
+      }).join('');
+    }
+
+    function showHeatmapBarInfo(el) {
+      const tip = document.getElementById('viral-heatmap-tooltip');
+      if (!tip) return;
+      const start = el.dataset.start;
+      const end = el.dataset.end;
+      const ret = el.dataset.retention;
+      const peak = el.dataset.peak;
+      tip.classList.remove('hidden');
+      tip.innerHTML = `<span class="font-mono text-purple-300 font-bold">${start} - ${end}</span> • Retention Index: <span class="text-emerald-400 font-bold font-mono">${ret}</span> ${peak ? `<span class="ml-2 px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[9px] font-bold">${peak}</span>` : ''}`;
+    }
+
+    function hideHeatmapBarInfo() {
+      // Keep last info or clear
+    }
+
+    function formatSecToTime(seconds) {
+      const sec = Math.max(0, Math.round(Number(seconds || 0)));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function launchReuploadFromViralModal() {
+      if (!CURRENT_VIRAL_VIDEO) return;
+      const v = CURRENT_VIRAL_VIDEO;
+      closeViralAnalysisModal();
+
+      openReuploadModal(v.id, v.title, v.thumbUrl, v.durationSec, v.channelName, v.velocity);
+
+      // Pre-select Smart Viral Cuts
+      const radio = document.querySelector('input[name="reupload-slice-mode"][value="smart_viral"]');
+      if (radio) radio.checked = true;
+
+      // If we have recommended segments count, preselect that count
+      const segs = CURRENT_VIRAL_REPORT?.best_short_segments || [];
+      const partsSelect = document.getElementById('reupload-parts-count');
+      if (partsSelect && segs.length > 0) {
+        if ([1, 3, 5, 8, 12].includes(segs.length)) {
+          partsSelect.value = String(segs.length);
+        } else if (segs.length <= 4) {
+          partsSelect.value = '3';
+        } else {
+          partsSelect.value = '5';
+        }
+      }
     }
 
 
@@ -7419,9 +8415,23 @@ Type or select any CLI command above to execute.</pre>
         if (parentId) payload.parent_id = parentId;
 
         if (scope === 'CUSTOM_IDS' || (customIds && customIds.length > 0)) {
-
-          payload.video_ids = customIds;
-
+          // Strictly sort custom video IDs in story & part order (Part 1, Part 2, Part 3...)
+          const vMap = new Map((ALL_VIDEOS || []).map(v => [v.id, v]));
+          payload.video_ids = (customIds || []).slice().sort((idA, idB) => {
+            const a = vMap.get(idA);
+            const b = vMap.get(idB);
+            if (!a || !b) return idA - idB;
+            const storyA = a.parent_video_id || a.id;
+            const storyB = b.parent_video_id || b.id;
+            if (storyA !== storyB) return storyA - storyB;
+            const isParentA = (!a.parent_video_id && a.is_short == 0) ? 0 : 1;
+            const isParentB = (!b.parent_video_id && b.is_short == 0) ? 0 : 1;
+            if (isParentA !== isParentB) return isParentA - isParentB;
+            const partA = (a.part_number !== null && a.part_number !== undefined) ? Number(a.part_number) : 999999;
+            const partB = (b.part_number !== null && b.part_number !== undefined) ? Number(b.part_number) : 999999;
+            if (partA !== partB) return partA - partB;
+            return a.id - b.id;
+          });
         }
 
 
@@ -8215,8 +9225,24 @@ Type or select any CLI command above to execute.</pre>
     }
 
     function openBulkScheduleModal() {
-      const ids = Array.from(SELECTED_VIDEO_IDS);
-      if (ids.length === 0) return;
+      if (SELECTED_VIDEO_IDS.size === 0) return;
+      // Sort selected IDs strictly in story and part order (Part 1, Part 2, Part 3...)
+      const vMap = new Map((ALL_VIDEOS || []).map(v => [v.id, v]));
+      const ids = Array.from(SELECTED_VIDEO_IDS).sort((idA, idB) => {
+        const a = vMap.get(idA);
+        const b = vMap.get(idB);
+        if (!a || !b) return idA - idB;
+        const storyA = a.parent_video_id || a.id;
+        const storyB = b.parent_video_id || b.id;
+        if (storyA !== storyB) return storyA - storyB;
+        const isParentA = (!a.parent_video_id && a.is_short == 0) ? 0 : 1;
+        const isParentB = (!b.parent_video_id && b.is_short == 0) ? 0 : 1;
+        if (isParentA !== isParentB) return isParentA - isParentB;
+        const partA = (a.part_number !== null && a.part_number !== undefined) ? Number(a.part_number) : 999999;
+        const partB = (b.part_number !== null && b.part_number !== undefined) ? Number(b.part_number) : 999999;
+        if (partA !== partB) return partA - partB;
+        return a.id - b.id;
+      });
       openScheduleModal('CUSTOM_IDS', null, ids);
     }
 

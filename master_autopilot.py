@@ -116,9 +116,12 @@ class MasterAutopilot:
             cursor.execute("""
             SELECT id, file_path, file_name, is_short 
             FROM videos 
-            WHERE (channel_id = ? OR channel_id IS NULL OR channel_id = 1) 
+            WHERE (channel_id = ? OR channel_id IS NULL) 
               AND status = 'SCANNED'
-            ORDER BY id ASC 
+            ORDER BY 
+                COALESCE(parent_video_id, id) ASC,
+                (CASE WHEN part_number IS NULL THEN 999999 ELSE part_number END) ASC,
+                id ASC 
             LIMIT ?
             """, (channel_id, max_videos_to_process))
             pending_seo = [dict(r) for r in cursor.fetchall()]
@@ -139,7 +142,7 @@ class MasterAutopilot:
                     update_video_metadata(
                         video_id=vid_id,
                         title=seo.get("title", item["file_name"]),
-                        title_alternatives=seo.get("title_alternatives", []),
+                        title_alts=seo.get("title_alternatives", []),
                         description=seo.get("description", ""),
                         tags=seo.get("tags", []),
                         hashtags=seo.get("hashtags", [])
@@ -206,7 +209,11 @@ class MasterAutopilot:
             WHERE (channel_id = ? OR channel_id IS NULL)
               AND (thumbnail_path IS NULL OR thumbnail_path = '')
               AND (part_number IS NOT NULL OR is_short = 1)
-            ORDER BY id ASC LIMIT ?
+            ORDER BY 
+                COALESCE(parent_video_id, id) ASC,
+                (CASE WHEN part_number IS NULL THEN 999999 ELSE part_number END) ASC,
+                id ASC 
+            LIMIT ?
             """, (channel_id, 10))
             need_thumb = [r["id"] for r in cursor.fetchall()]
         finally:

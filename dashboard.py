@@ -590,6 +590,137 @@ def api_scan_competitor(payload: dict, background_tasks: BackgroundTasks):
     background_tasks.add_task(bg_scan_competitor, channel_url, max_items, channel_id)
     return {"message": f"Competitor discovery scan started for {channel_url}"}
 
+def bg_reupload_competitor(payload: dict):
+    global WORKER_STATE, AUTO_UPLOAD_STOP
+    AUTO_UPLOAD_STOP = False
+    WORKER_STATE["is_busy"] = True
+    WORKER_STATE["current_task"] = "Starting Competitor Video Reupload..."
+    WORKER_STATE["progress"] = 5
+
+    discovery_vid_id = payload.get("discovery_video_id")
+    channel_id = payload.get("channel_id")
+    if channel_id is not None:
+        try:
+            channel_id = int(channel_id)
+        except Exception:
+            channel_id = None
+
+    num_parts = int(payload.get("num_parts", 3))
+    add_parts_label = bool(payload.get("add_parts_label", True))
+    start_date = payload.get("start_date")
+    if isinstance(start_date, str) and not start_date.strip():
+        start_date = None
+    time_slots = payload.get("time_slots")
+    auto_upload = bool(payload.get("auto_upload", True))
+    headless = bool(payload.get("headless", True))
+    slice_mode = str(payload.get("slice_mode", "smart_viral"))
+
+    def progress_cb(msg: str, pct: int):
+        WORKER_STATE["current_task"] = msg
+        WORKER_STATE["progress"] = pct
+        WORKER_STATE["last_message"] = msg
+
+    def stop_cb() -> bool:
+        return AUTO_UPLOAD_STOP
+
+    try:
+        from discovery_engine import reupload_competitor_as_shorts
+        res = reupload_competitor_as_shorts(
+            discovery_video_id=discovery_vid_id,
+            channel_id=channel_id,
+            num_parts=num_parts,
+            add_parts_label=add_parts_label,
+            start_date=start_date,
+            time_slots=time_slots,
+            auto_upload=auto_upload,
+            headless=headless,
+            slice_mode=slice_mode,
+            progress_callback=progress_cb,
+            stop_check=stop_cb
+        )
+        WORKER_STATE["last_message"] = res.get("message") or "Competitor video reuploaded successfully!"
+    except Exception as e:
+        import traceback
+        err_msg = str(e).strip() or repr(e)
+        from log_manager import step_log
+        step_log(f"[CompetitorReupload] Error: {err_msg}\n{traceback.format_exc()}", level="ERROR")
+        WORKER_STATE["last_message"] = f"Reupload error: {err_msg}"
+    finally:
+        WORKER_STATE["is_busy"] = False
+        WORKER_STATE["current_task"] = "Idle"
+        WORKER_STATE["progress"] = 0
+
+@app.post("/api/discovery/reupload")
+def api_reupload_competitor(payload: dict, background_tasks: BackgroundTasks):
+    global WORKER_STATE
+    if WORKER_STATE.get("is_busy"):
+        raise HTTPException(status_code=409, detail="A worker task is already running. Please wait or stop it first.")
+    
+    discovery_vid_id = payload.get("discovery_video_id")
+    if not discovery_vid_id:
+        raise HTTPException(status_code=400, detail="Missing discovery_video_id")
+    
+    background_tasks.add_task(bg_reupload_competitor, payload)
+    return {"message": "Competitor reupload pipeline started in background!"}
+
+@app.post("/api/discovery/analyze-viral")
+def api_analyze_viral(payload: dict):
+    discovery_vid_id = payload.get("discovery_video_id")
+    video_url = payload.get("video_url")
+    force_refresh = bool(payload.get("force_refresh", False))
+
+    from db import get_connection, get_discovery_viral_analysis, save_discovery_viral_analysis
+
+    if not video_url and discovery_vid_id:
+        conn = get_connection()
+        c = conn.cursor()
+        c.execute("SELECT video_url, youtube_id FROM discovery_videos WHERE id = ?", (int(discovery_vid_id),))
+        row = c.fetchone()
+        conn.close()
+        if row:
+            video_url = row["video_url"] or f"https://www.youtube.com/watch?v={row['youtube_id']}"
+
+    if not video_url:
+        raise HTTPException(status_code=400, detail="Missing discovery_video_id or video_url")
+
+    force_ai_reanalysis = bool(payload.get("force_ai_reanalysis", False))
+
+    if discovery_vid_id:
+        cached = get_discovery_viral_analysis(int(discovery_vid_id))
+        if cached:
+            if not force_refresh and not force_ai_reanalysis:
+                return {"status": "SUCCESS", "cached": True, "report": cached}
+
+            # Smart Telemetry Sync: updates live YouTube stats while keeping narrative intelligence & score stable
+            if not force_ai_reanalysis:
+                from viral_analyzer import refresh_viral_report_telemetry
+                try:
+                    updated = refresh_viral_report_telemetry(cached, video_url)
+                    save_discovery_viral_analysis(int(discovery_vid_id), updated)
+                    return {"status": "SUCCESS", "cached": False, "refreshed": True, "report": updated}
+                except Exception as sync_err:
+                    print(f"[!] Telemetry sync note: {sync_err}. Returning cached.")
+                    return {"status": "SUCCESS", "cached": True, "report": cached}
+
+    from viral_analyzer import run_viral_analysis
+    try:
+        report = run_viral_analysis(video_url)
+        if discovery_vid_id:
+            save_discovery_viral_analysis(int(discovery_vid_id), report)
+        return {"status": "SUCCESS", "cached": False, "report": report}
+    except Exception as e:
+        import traceback
+        err_str = str(e) or repr(e)
+        raise HTTPException(status_code=500, detail=f"Viral analysis failed: {err_str}")
+
+@app.get("/api/discovery/viral-report/{discovery_video_id}")
+def api_get_viral_report(discovery_video_id: int):
+    from db import get_discovery_viral_analysis
+    report = get_discovery_viral_analysis(discovery_video_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="No viral analysis found for this video. Click 'Analyze Viral Intelligence' to generate it.")
+    return {"status": "SUCCESS", "has_report": True, "report": report}
+
 # --- Blueprint Module: Master Autopilot Pipeline Endpoint ---
 def bg_master_autopilot(payload: dict):
     global WORKER_STATE
@@ -759,11 +890,23 @@ def api_schedule_plan(payload: dict):
     interval = int(payload.get("interval_days", 1))
     time_slots = payload.get("time_slots", ["11:00", "17:00"])
     start_date = payload.get("start_date")
+    if isinstance(start_date, str) and not start_date.strip():
+        start_date = None
     target_type = payload.get("target_type", "SHORTS")
     overwrite = payload.get("overwrite_existing", True)
     parent_id = payload.get("parent_id")
+    if parent_id is not None:
+        try:
+            parent_id = int(parent_id)
+        except Exception:
+            parent_id = None
     video_ids = payload.get("video_ids")
     channel_id = payload.get("channel_id")
+    if channel_id is not None:
+        try:
+            channel_id = int(channel_id)
+        except Exception:
+            channel_id = None
 
     # Persist frequency preferences for this channel
     save_channel_settings({
@@ -818,7 +961,7 @@ def api_schedule_preview(payload: dict):
         where_clauses = ["status != 'PUBLISHED' AND status != 'SCHEDULED'"]
         params = []
         if channel_id:
-            where_clauses.append("(channel_id = ? OR channel_id IS NULL OR channel_id = 1)")
+            where_clauses.append("(channel_id = ? OR channel_id IS NULL)")
             params.append(channel_id)
 
         if video_ids:
@@ -834,7 +977,16 @@ def api_schedule_preview(payload: dict):
                 where_clauses.append("parent_video_id = ?")
                 params.append(parent_id)
 
-        query = f"SELECT id, title, file_name, part_number, is_short FROM videos WHERE {' AND '.join(where_clauses)} ORDER BY part_number ASC, id ASC"
+        query = f"""
+            SELECT id, title, file_name, part_number, is_short 
+            FROM videos 
+            WHERE {' AND '.join(where_clauses)} 
+            ORDER BY 
+                COALESCE(parent_video_id, id) ASC,
+                (CASE WHEN is_short = 1 THEN 0 ELSE 1 END) ASC,
+                (CASE WHEN part_number IS NULL THEN 999999 ELSE part_number END) ASC,
+                id ASC
+        """
         cursor.execute(query, params)
         rows = [dict(r) for r in cursor.fetchall()]
 
@@ -1083,7 +1235,17 @@ def bg_auto_upload(
         elif video_type == "PARTS":
             where += " AND (part_number IS NOT NULL OR is_short = 1)"
 
-        query = f"SELECT id, file_name, title, part_number, scheduled_datetime, status FROM videos WHERE {where} ORDER BY part_number ASC, scheduled_datetime ASC, id ASC"
+        query = f"""
+            SELECT id, file_name, title, part_number, scheduled_datetime, status 
+            FROM videos 
+            WHERE {where} 
+            ORDER BY 
+                COALESCE(parent_video_id, id) ASC,
+                (CASE WHEN is_short = 1 THEN 0 ELSE 1 END) ASC,
+                (CASE WHEN part_number IS NULL THEN 999999 ELSE part_number END) ASC,
+                scheduled_datetime ASC, 
+                id ASC
+        """
         c.execute(query, params)
         queue = [dict(r) for r in c.fetchall()]
     finally:

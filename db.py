@@ -143,6 +143,11 @@ def init_db():
     except Exception:
         pass
 
+    try:
+        cursor.execute("ALTER TABLE discovery_videos ADD COLUMN viral_analysis_json TEXT DEFAULT NULL")
+    except Exception:
+        pass
+
     # Telegram HITL Configuration Table
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS telegram_config (
@@ -224,7 +229,16 @@ def add_video(file_path, file_name, file_size_mb, duration_seconds, width, heigh
     finally:
         conn.close()
 
-def update_video_metadata(video_id, title, title_alts, description, tags, hashtags):
+def update_video_metadata(video_id, title, title_alts=None, description="", tags=None, hashtags=None, **kwargs):
+    if title_alts is None and "title_alternatives" in kwargs:
+        title_alts = kwargs["title_alternatives"]
+    if title_alts is None:
+        title_alts = []
+    if tags is None:
+        tags = []
+    if hashtags is None:
+        hashtags = []
+
     conn = get_connection()
     cursor = conn.cursor()
     try:
@@ -725,7 +739,13 @@ def get_videos_by_status(status=None, video_type=None, parent_id=None, channel_i
             query += " AND v.parent_video_id = ?"
             params.append(parent_id)
 
-        query += " ORDER BY v.id ASC"
+        query += """
+        ORDER BY 
+            COALESCE(v.parent_video_id, v.id) DESC,
+            CASE WHEN v.parent_video_id IS NULL AND v.is_short = 0 THEN 0 ELSE 1 END ASC,
+            CASE WHEN v.part_number IS NULL THEN 0 ELSE v.part_number END ASC,
+            v.id ASC
+        """
         cursor.execute(query, params)
         return [dict(row) for row in cursor.fetchall()]
     finally:
@@ -942,6 +962,43 @@ def delete_discovery_video(video_id: int) -> bool:
 
         conn.commit()
         return deleted
+    finally:
+        conn.close()
+
+def save_discovery_viral_analysis(video_id: int, analysis_data: Dict[str, Any]) -> bool:
+    """
+    Saves or updates viral intelligence analysis (heatmap peaks, viral score, smart cut points)
+    for a specific competitor video.
+    """
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        raw_json = json.dumps(analysis_data, ensure_ascii=False)
+        cursor.execute("""
+            UPDATE discovery_videos
+            SET viral_analysis_json = ?
+            WHERE id = ?
+        """, (raw_json, video_id))
+        conn.commit()
+        return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+def get_discovery_viral_analysis(video_id: int) -> Optional[Dict[str, Any]]:
+    """
+    Retrieves stored viral intelligence analysis for a discovery video.
+    """
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT viral_analysis_json FROM discovery_videos WHERE id = ?", (video_id,))
+        row = cursor.fetchone()
+        if row and row["viral_analysis_json"]:
+            try:
+                return json.loads(row["viral_analysis_json"])
+            except Exception:
+                return None
+        return None
     finally:
         conn.close()
 

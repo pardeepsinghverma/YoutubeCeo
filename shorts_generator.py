@@ -34,15 +34,17 @@ def sanitize_folder_name(name: str) -> str:
     clean = re.sub(r'\s*\(\d+P\)\s*$', '', clean, flags=re.IGNORECASE)
     return clean[:80] if clean else "Untitled_Story"
 
-def generate_hinglish_subtitles_and_hook(audio_path: Path, part_num: int, video_title_hint: str, add_parts_label: bool = True) -> dict:
+def generate_hinglish_subtitles_and_hook(audio_path: Path, part_num: int, video_title_hint: str, add_parts_label: bool = True, preset_hook: Optional[str] = None) -> dict:
     """
     Prompts Gemini to convert audio speech into synchronized Hinglish subtitles and a top hook.
+    If preset_hook is provided from Viral Intelligence, it is prioritized or incorporated.
     """
     api_key = os.getenv("GEMINI_API_KEY", "")
     if not api_key:
         part_tag = f"Part: {part_num}" if add_parts_label else ""
+        top_txt = preset_hook or f"Wait for the Twist! {part_tag}"
         return {
-            "top_hook_text": f"Wait for the Twist! {part_tag}".strip(),
+            "top_hook_text": top_txt.strip(),
             "short_title": f"{video_title_hint[:25]} {part_tag} #shorts".strip(),
             "srt_content": "1\n00:00:01,000 --> 00:00:05,000\nDekhiye aage kya hua!\n\n2\n00:00:06,000 --> 00:00:10,000\nLike aur share karein!"
         }
@@ -59,9 +61,12 @@ def generate_hinglish_subtitles_and_hook(audio_path: Path, part_num: int, video_
         if add_parts_label else "Do not force part labels in title or hook."
     )
 
+    viral_hint = f"\nVIRAL INTELLIGENCE HOOK: '{preset_hook}'. Use or adapt this high-engagement hook for the top banner!" if preset_hook else ""
+
     prompt = f"""
     This is an audio segment from Part {part_num} of the Hindi story video '{video_title_hint}'.
     {part_req}
+    {viral_hint}
     1. Transcribe the spoken Hindi dialogue into clean, conversational HINGLISH (Hindi written in Roman English alphabet).
     2. Format as a standard SRT subtitle string. Keep subtitle lines short (3 to 5 words each) so they appear punchy, colorful, and fast-paced in mobile captions.
     3. Generate a punchy 1-line top hook text (in English or Hinglish) for the header banner of the Short.
@@ -490,14 +495,16 @@ def create_shorts_from_video(
     num_parts: int = 0, 
     add_parts_label: bool = True,
     parent_video_id: Optional[int] = None,
-    progress_callback = None
+    progress_callback = None,
+    channel_id: Optional[int] = None,
+    smart_segments: Optional[list] = None
 ) -> list:
     """
-    Creates vertical Shorts from a video with 5-second overlap:
-    Part 1: 0-35s
-    Part 2: 30-65s
-    Part 3: 60-95s...
-    - num_parts: 0 or <= 0 converts the ENTIRE video (max 15 mins = 30 parts).
+    Creates vertical Shorts from a video:
+    - If smart_segments is provided: Slices the exact highest-engagement viral moments
+      (from YouTube Most Replayed heatmap) starting strictly from Part 1, Part 2, etc.
+    - Otherwise: Uses sequential 5-second overlap formula: Part 1: 0-35s, Part 2: 30-65s...
+    - num_parts: 0 or <= 0 converts all eligible segments (max 15 mins = 30 parts).
     - add_parts_label: Embeds 'PART: X' banner and adds '(Part: X)' to title.
     - progress_callback: Optional callback for UI worker progress updates.
     """
@@ -534,30 +541,59 @@ def create_shorts_from_video(
         except Exception:
             pass
 
+    # 3. Build Slicing Plan: Viral Heatmap Peaks vs Sequential Cuts
+    slice_plan = []
+    if smart_segments and len(smart_segments) > 0:
+        # Sort chronologically so Part 1 is earliest in time, Part 2 is next, etc.
+        sorted_segs = sorted(smart_segments, key=lambda s: s.get("start_sec", 0))
+        max_segs = min(target_parts, len(sorted_segs)) if target_parts > 0 else len(sorted_segs)
+        for p_idx, seg in enumerate(sorted_segs[:max_segs], 1):
+            s_sec = max(0, int(seg.get("start_sec", 0)))
+            e_sec = min(int(total_dur), int(seg.get("end_sec", s_sec + 35)))
+            d_sec = max(15, min(35, e_sec - s_sec))
+            slice_plan.append({
+                "part_idx": p_idx,
+                "start_sec": s_sec,
+                "duration_sec": d_sec,
+                "preset_hook": seg.get("suggested_hook") or seg.get("mobile_hook") or "",
+                "reason": seg.get("reason", "")
+            })
+        print(f"\n[*] Slicing {len(slice_plan)} Smart Viral Shorts (YouTube Heatmap Peaks) from: {video_path.name}")
+    else:
+        for p_idx in range(1, target_parts + 1):
+            s_sec = (p_idx - 1) * 30
+            if s_sec >= total_dur - 5:
+                break
+            d_sec = min(35, int(total_dur - s_sec))
+            if d_sec < 10 and p_idx > 1:
+                break
+            slice_plan.append({
+                "part_idx": p_idx,
+                "start_sec": s_sec,
+                "duration_sec": d_sec,
+                "preset_hook": None,
+                "reason": ""
+            })
+        print(f"\n[*] Slicing {len(slice_plan)} Sequential Parts from: {video_path.name}")
+
     label_status = f"ENABLED (Part: 1, Part: 2...)" if add_parts_label else "DISABLED"
-    print(f"\n[*] Slicing {target_parts} Parts from: {video_path.name}")
     print(f"[*] Total length: {total_dur:.1f}s (Capped at 15m/900s, max 30 parts)")
     print(f"[*] 'Add Parts Label:' {label_status}")
 
-    for part_idx in range(1, target_parts + 1):
-        # 5-second overlap formula: Part 1=0, Part 2=30, Part 3=60...
-        start_sec = (part_idx - 1) * 30
-        if start_sec >= total_dur - 5:
-            print(f"[*] Reached end of video at {total_dur:.1f}s.")
-            break
-
-        duration_sec = min(35, int(total_dur - start_sec))
-        if duration_sec < 10 and part_idx > 1:
-            print(f"[*] Skipping remaining {duration_sec}s tail chunk.")
-            break
+    total_plan_parts = len(slice_plan)
+    for plan_item in slice_plan:
+        part_idx = plan_item["part_idx"]
+        start_sec = plan_item["start_sec"]
+        duration_sec = plan_item["duration_sec"]
+        preset_hook = plan_item["preset_hook"]
 
         output_file = video_shorts_dir / f"Part_{part_idx}.mp4"
         audio_temp = video_shorts_dir / f"temp_audio_p{part_idx}.mp3"
 
-        print(f"\n--- Part {part_idx}/{target_parts}: {start_sec}s to {start_sec + duration_sec}s ---")
+        print(f"\n--- Part {part_idx}/{total_plan_parts}: {start_sec}s to {start_sec + duration_sec}s ---")
 
         if progress_callback:
-            progress_callback(part_idx, target_parts, f"Slicing Part {part_idx}/{target_parts} ({start_sec}s-{start_sec + duration_sec}s)...")
+            progress_callback(part_idx, total_plan_parts, f"Slicing Part {part_idx}/{total_plan_parts} ({start_sec}s-{start_sec + duration_sec}s)...")
 
         # 1. Extract audio chunk
         subprocess.run([
@@ -570,7 +606,13 @@ def create_shorts_from_video(
 
         # 2. Get Hinglish subtitles & Hook
         print("[*] Generating Hinglish subtitles & viral hook...")
-        ai_data = generate_hinglish_subtitles_and_hook(audio_temp, part_idx, video_path.stem, add_parts_label=add_parts_label)
+        ai_data = generate_hinglish_subtitles_and_hook(
+            audio_temp, 
+            part_idx, 
+            video_path.stem, 
+            add_parts_label=add_parts_label,
+            preset_hook=preset_hook
+        )
         top_hook = ai_data.get("top_hook_text", f"Part: {part_idx} - Watch Till End!")
         srt_text = ai_data.get("srt_content", "")
         short_title = ai_data.get("short_title", f"{video_path.stem[:25]} Part: {part_idx} #shorts")
@@ -599,7 +641,8 @@ def create_shorts_from_video(
                 height=info["height"],
                 is_short=True,
                 parent_video_id=parent_video_id,
-                part_number=part_idx
+                part_number=part_idx,
+                channel_id=channel_id
             )
             update_video_metadata(row_id, short_title, [short_title], desc, tags, hashtags)
 
@@ -624,7 +667,7 @@ def create_shorts_from_video(
             created_shorts.append({"id": row_id, "path": str(output_file), "title": short_title, "part": part_idx})
 
             if progress_callback:
-                progress_callback(part_idx, target_parts, f"Rendered Part {part_idx}/{target_parts} ({output_file.name})")
+                progress_callback(part_idx, total_plan_parts, f"Rendered Part {part_idx}/{total_plan_parts} ({output_file.name})")
 
     print(f"\n[OK] Successfully generated {len(created_shorts)} vertical Shorts with Hinglish subtitles!")
     return created_shorts

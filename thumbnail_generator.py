@@ -390,7 +390,13 @@ def generate_all_missing_thumbnails(target_type: str = "SHORTS") -> int:
         elif target_type == "LONG":
             where += " AND is_short = 0"
         
-        cursor.execute(f"SELECT id FROM videos {where} ORDER BY part_number ASC, id ASC")
+        cursor.execute(f"""
+            SELECT id FROM videos {where} 
+            ORDER BY 
+                COALESCE(parent_video_id, id) ASC, 
+                (CASE WHEN part_number IS NULL THEN 999999 ELSE part_number END) ASC, 
+                id ASC
+        """)
         rows = cursor.fetchall()
         v_ids = [r["id"] for r in rows]
     finally:
